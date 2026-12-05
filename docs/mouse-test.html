@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>mouse-bridge hardware test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Condensed:wght@500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="okstudio/tokens.css">
+<style>
+  .ax-page { max-width: 1280px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: var(--ax-gap); }
+  .wide { grid-column: 1 / -1; }
+  .ax-panel h2 { margin-bottom: 4px; }
+  .hint { color: var(--ax-muted); font-size: 13px; margin: 4px 0 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .ax-btn.big { min-height: 52px; padding: 12px 20px; font-size: 14px; }
+  .ax-btn.huge { min-height: 72px; padding: 16px 34px; font-size: 18px; }
+  .ax-btn.arm { border-color: var(--ax-warning); color: var(--ax-warning); }
+  .noselect { user-select: none; -webkit-user-select: none; }
+
+  /* button tiles */
+  .tiles5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .btile { border: 1px solid var(--ax-border-strong); background: var(--ax-bg); min-height: 110px; padding: 10px; text-align: center; transition: background .05s, border-color .05s; }
+  .btile .nm { font: 500 12px var(--ax-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ax-muted); }
+  .btile .ct { font: 500 36px/1.2 var(--ax-font-mono); color: var(--ax-ink); }
+  .btile .st { font: 500 11px var(--ax-font-mono); color: var(--ax-muted); text-transform: uppercase; letter-spacing: .1em; }
+  .btile.down { background: var(--ax-accent); border-color: var(--ax-accent); }
+  .btile.down .nm, .btile.down .ct, .btile.down .st { color: var(--ax-on-accent); }
+  .dbl { display: grid; place-items: center; min-height: 80px; border: 1px dashed var(--ax-axis); font: 500 14px var(--ax-font-mono); text-transform: uppercase; letter-spacing: .08em; cursor: pointer; }
+  .dbl b { color: var(--ax-accent); font-size: 28px; margin-left: 10px; }
+
+  /* wheel */
+  .wheel { display: grid; place-items: center; min-height: 190px; border: 1px dashed var(--ax-axis); text-align: center; }
+  .wheel .arrow { font: 700 84px/1 var(--ax-font-mono); color: var(--ax-accent); }
+  .wheel .dir { font: 700 22px var(--ax-font-title); letter-spacing: .12em; text-transform: uppercase; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px 22px; font: 13px var(--ax-font-mono); color: var(--ax-muted); margin-top: 8px; }
+  .stats b { color: var(--ax-accent); font-weight: 500; font-size: 18px; }
+
+  /* movement */
+  #pad { width: 100%; height: 260px; display: block; background: var(--ax-bg); border: 1px solid var(--ax-border); cursor: crosshair; touch-action: none; }
+  #dragzone { position: relative; height: 90px; border: 1px dashed var(--ax-axis); margin-top: 8px; overflow: hidden; }
+  #dragbox { position: absolute; left: 20px; top: 15px; width: 60px; height: 60px; background: var(--ax-s1); color: #0c1118; display: grid; place-items: center; font: 700 11px var(--ax-font-mono); cursor: grab; touch-action: none; }
+  #dragbox.on { background: var(--ax-accent); cursor: grabbing; }
+
+  /* hold */
+  #holdtime { font: 700 84px/1 var(--ax-font-mono); color: var(--ax-accent); margin: 6px 0 2px; }
+  #holdtime.cut { color: var(--ax-warning); }
+  #holdwho { font: 500 16px var(--ax-font-mono); min-height: 24px; text-transform: uppercase; letter-spacing: .08em; }
+  .scroll { max-height: 200px; overflow: auto; }
+
+  /* reconnect */
+  #rtime { font: 700 64px/1 var(--ax-font-mono); color: var(--ax-accent); margin: 6px 0; }
+  #rstate { font: 500 14px var(--ax-font-mono); text-transform: uppercase; letter-spacing: .08em; min-height: 22px; }
+
+  /* serial */
+  #log { background: var(--ax-bg); border: 1px solid var(--ax-border); font: 12px/1.45 var(--ax-font-mono); height: 260px; overflow: auto; padding: 8px; white-space: pre-wrap; word-break: break-all; margin: 0; }
+
+  /* checklist */
+  .checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 6px; }
+  .chk, .opt { display: flex; align-items: center; gap: 12px; border: 1px solid var(--ax-border); background: var(--ax-bg); padding: 12px 14px; cursor: pointer; min-height: 52px; }
+  .chk:hover, .opt:hover { border-color: var(--ax-accent); }
+  .chk input, .opt input { width: 24px; height: 24px; accent-color: var(--ax-accent); flex: none; margin: 0; cursor: pointer; }
+  .chk:has(input:checked), .opt:has(input:checked) { border-color: var(--ax-accent); background: rgba(var(--ax-accent-rgb), .08); }
+  .opts { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+  .opt { flex: 1 1 200px; }
+  .q { font: 500 12px var(--ax-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ax-muted); margin-top: 14px; }
+  .ax-input.txt { min-height: 48px; font-size: 15px; width: 100%; max-width: 420px; }
+  .fields { display: flex; flex-wrap: wrap; gap: 14px; }
+  .fields label { display: block; }
+  #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--ax-accent); color: var(--ax-on-accent); font: 500 15px var(--ax-font-mono); padding: 14px 26px; z-index: 99; display: none; }
+  .empty { color: var(--ax-muted); font-size: 12px; padding: 8px; }
+</style>
+</head>
+<body class="ax">
+<div class="ax-page">
+
+<header class="ax-mast">
+  <div>
+    <h1>mouse-bridge hardware test</h1>
+    <div class="ax-meta"><span>Pico 2 W</span><span>BT mouse to USB mouse</span><span id="meta-state">ready</span></div>
+  </div>
+  <div class="row">
+    <button class="ax-btn big" id="reset-all">Reset all</button>
+  </div>
+</header>
+
+<div class="grid">
+
+<!-- 1 Buttons -->
+<section class="ax-panel" id="p-buttons">
+  <h2>1 Buttons</h2>
+  <p class="hint">Press each button. Tiles light while held. Right-click menu and back/forward navigation are blocked on this page.</p>
+  <div class="tiles5 noselect" id="tiles"></div>
+  <div class="dbl noselect" id="dbl" style="margin-top:8px">Double-click here <b id="dblct">0</b></div>
+  <div class="row"><button class="ax-btn" id="b-reset">Zero counts</button></div>
+</section>
+
+<!-- 2 Wheel -->
+<section class="ax-panel" id="p-wheel">
+  <h2>2 Wheel</h2>
+  <p class="hint">Roll away from you: should say UP.</p>
+  <div class="wheel noselect" id="wheel">
+    <div><div class="arrow" id="warrow">-</div><div class="dir" id="wdir">Scroll here</div></div>
+  </div>
+  <div class="stats">
+    <span>Up <b id="wup">0</b></span><span>Down <b id="wdown">0</b></span>
+    <span>Left <b id="wleft">0</b></span><span>Right <b id="wright">0</b></span>
+  </div>
+  <div class="row"><button class="ax-btn" id="w-reset">Zero counts</button></div>
+</section>
+
+<!-- 3 Movement -->
+<section class="ax-panel wide" id="p-move">
+  <h2>3 Movement</h2>
+  <p class="hint">Move over the pad. Then drag the box with the left button held.</p>
+  <canvas id="pad"></canvas>
+  <div class="stats">
+    <span>Events/s <b id="eps">0</b></span><span>Peak events/s <b id="epspk">0</b></span>
+    <span>Peak |X| <b id="pkx">0</b></span><span>Peak |Y| <b id="pky">0</b></span>
+    <span id="evsrc" class="ax-muted"></span>
+  </div>
+  <div id="dragzone" class="noselect"><div id="dragbox">DRAG</div></div>
+  <div class="row"><span id="dragstat" class="ax-muted">Box not moved yet.</span><button class="ax-btn" id="m-reset">Zero peaks</button></div>
+</section>
+
+<!-- 4 Hold timer -->
+<section class="ax-panel" id="p-hold">
+  <h2>4 Hold timer (stuck click)</h2>
+  <p class="hint">Tape or clip a mouse button down. When the timer passes 5.00 s, cut the link: power off the mouse, or shut it in a metal tin. Release time after the cut = held minus 5. Holds under 0.5 s are not logged. Buttons on this page are ignored.</p>
+  <div id="holdtime">0.00 <small class="ax-muted" style="font-size:24px">s</small></div>
+  <div id="holdwho">Idle. Press any mouse button.</div>
+  <div class="scroll">
+    <table><thead><tr><th>Button</th><th class="num">Held, s</th><th class="num">After cut, s</th></tr></thead><tbody id="holdrows"></tbody></table>
+  </div>
+  <div class="row"><button class="ax-btn" id="h-clear">Clear trials</button></div>
+</section>
+
+<!-- 5 Reconnect -->
+<section class="ax-panel" id="p-recon">
+  <h2>5 Reconnect stopwatch</h2>
+  <p class="hint">Click Arm, then unplug and replug the Pico (or plug it into this computer), then move the Bluetooth mouse. The first move stops the clock, so it includes the unplug. Keep hands off any other pointing device while armed.</p>
+  <div id="rtime">0.00 <small class="ax-muted" style="font-size:24px">s</small></div>
+  <div id="rstate">Not armed.</div>
+  <div class="row">
+    <button class="ax-btn primary huge" id="r-arm">Arm</button>
+    <button class="ax-btn big" id="r-stop">Stop</button>
+    <button class="ax-btn big" id="r-reset">Reset</button>
+  </div>
+  <div class="scroll">
+    <table><thead><tr><th>#</th><th>Label</th><th class="num">Time, s</th></tr></thead><tbody id="rrows"></tbody></table>
+  </div>
+  <div class="row"><button class="ax-btn" id="r-clear">Clear trials</button></div>
+</section>
+
+<!-- 6 Serial -->
+<section class="ax-panel wide" id="p-serial">
+  <h2>6 Serial log</h2>
+  <p class="hint">Debug builds only. 115200 baud over USB CDC. Pick the Pico in the browser dialog.</p>
+  <div id="noserial" class="hint" style="display:none;color:var(--ax-warning)">Web Serial is not available. Open this page in Chrome or Edge.</div>
+  <div class="row">
+    <button class="ax-btn primary big" id="s-conn">Connect serial</button>
+    <button class="ax-btn big" id="s-disc">Disconnect</button>
+    <button class="ax-btn big" id="s-clear">Clear</button>
+    <button class="ax-btn big" id="s-copy">Copy log</button>
+    <span class="ax-status" id="s-status">Disconnected</span>
+  </div>
+  <pre id="log"></pre>
+</section>
+
+<!-- 7 Checklist -->
+<section class="ax-panel wide" id="p-check">
+  <h2>7 Checklist and report</h2>
+  <div class="fields">
+    <label><span class="ax-label">Mouse model (optional)</span><br><input class="ax-input txt" id="f-mouse" type="text" placeholder="e.g. Logitech M720"></label>
+    <label><span class="ax-label">Firmware commit (optional)</span><br><input class="ax-input txt" id="f-fw" type="text" placeholder="e.g. 8030d2f"></label>
+  </div>
+  <div class="q">What works</div>
+  <div class="checks" id="checks"></div>
+  <div class="q">Overall</div>
+  <div class="opts" id="g-overall"></div>
+  <div class="q">Left registers as right?</div>
+  <div class="opts" id="g-lr"></div>
+  <div class="q">Scroll backwards?</div>
+  <div class="opts" id="g-sb"></div>
+  <div class="row">
+    <button class="ax-btn primary huge" id="copy-report">Copy report</button>
+  </div>
+  <pre id="report" style="max-height:260px;overflow:auto;background:var(--ax-bg);border:1px solid var(--ax-border);padding:8px;font:12px/1.4 var(--ax-font-mono);white-space:pre-wrap;margin:0"></pre>
+</section>
+
+</div>
+</div>
+<div id="toast">Copied</div>
+
+<script>
+(function () {
+'use strict';
+var $ = function (id) { return document.getElementById(id); };
+var BTN = { 0: 'Left', 1: 'Middle', 2: 'Right', 3: 'Back', 4: 'Forward' };
+var MASK = { 0: 1, 2: 2, 1: 4, 3: 8, 4: 16 };
+
+/* ---------- state ---------- */
+var KEY = 'mouse-bridge-test.v1';
+var S;
+function fresh() { return { checks: {}, radio: {}, mouse: '', fw: '', hold: [], recon: [] }; }
+try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch (e) { S = fresh(); }
+['checks', 'radio'].forEach(function (k) { S[k] = S[k] || {}; });
+S.hold = S.hold || []; S.recon = S.recon || [];
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+function toast(msg) {
+  var t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 1400);
+}
+function isCtl(el) { return !!(el && el.closest && el.closest('button, input, textarea, select, label, a, pre, .noholdzone')); }
+function two(btn, label, fn) {
+  var armed = false, timer;
+  btn.addEventListener('click', function () {
+    if (!armed) {
+      armed = true; var old = btn.textContent; btn.textContent = 'Click again to ' + label.toLowerCase();
+      btn.classList.add('danger');
+      timer = setTimeout(function () { armed = false; btn.textContent = old; btn.classList.remove('danger'); }, 3000);
+      btn._old = old;
+    } else {
+      clearTimeout(timer); armed = false; btn.textContent = btn._old; btn.classList.remove('danger'); fn();
+    }
+  });
+}
+function copyText(text, okMsg) {
+  function fallback() {
+    var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta); toast(ok ? okMsg : 'Copy failed');
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { toast(okMsg); }, fallback);
+  } else fallback();
+}
+function fmt(n) { return n.toFixed(2); }
+
+/* ---------- global click hygiene ---------- */
+document.addEventListener('contextmenu', function (e) {
+  if (e.target.closest && e.target.closest('input, textarea')) return;
+  e.preventDefault();
+});
+['mouseup', 'auxclick'].forEach(function (t) {
+  document.addEventListener(t, function (e) { if (e.button === 3 || e.button === 4) e.preventDefault(); }, true);
+});
+document.addEventListener('mousedown', function (e) {
+  if (e.button === 1 || e.button === 3 || e.button === 4) e.preventDefault(); /* no autoscroll, no nav */
+}, true);
+
+/* ---------- 1 buttons ---------- */
+var tiles = $('tiles'), bcount = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 }, btEls = {};
+[[0, 'Left'], [1, 'Middle'], [2, 'Right'], [3, 'Back'], [4, 'Forward']].forEach(function (p) {
+  var d = document.createElement('div'); d.className = 'btile';
+  d.innerHTML = '<div class="nm">' + p[1] + '</div><div class="ct">0</div><div class="st">up</div>';
+  tiles.appendChild(d); btEls[p[0]] = d;
+});
+function drawTile(b) {
+  var d = btEls[b]; d.querySelector('.ct').textContent = bcount[b];
+}
+$('p-buttons').addEventListener('pointerdown', function (e) {
+  if (isCtl(e.target) || !btEls[e.button]) return;
+  bcount[e.button]++; drawTile(e.button);
+  btEls[e.button].classList.add('down'); btEls[e.button].querySelector('.st').textContent = 'held';
+});
+function tileUp(b) {
+  if (!btEls[b]) return;
+  btEls[b].classList.remove('down'); btEls[b].querySelector('.st').textContent = 'up';
+}
+var dblct = 0;
+$('dbl').addEventListener('dblclick', function () { dblct++; $('dblct').textContent = dblct; });
+$('b-reset').addEventListener('click', function () {
+  for (var k in bcount) { bcount[k] = 0; drawTile(k); }
+  dblct = 0; $('dblct').textContent = 0;
+});
+
+/* ---------- 2 wheel ---------- */
+var wc = { up: 0, down: 0, left: 0, right: 0 };
+function drawWheel() { for (var k in wc) $('w' + k).textContent = wc[k]; }
+$('wheel').addEventListener('wheel', function (e) {
+  e.preventDefault();
+  var a = $('warrow'), d = $('wdir');
+  if (e.deltaY < 0) { wc.up++; a.textContent = '▲'; d.textContent = 'Up'; }
+  else if (e.deltaY > 0) { wc.down++; a.textContent = '▼'; d.textContent = 'Down'; }
+  if (e.deltaX < 0) { wc.left++; if (!e.deltaY) { a.textContent = '◀'; d.textContent = 'Left'; } }
+  else if (e.deltaX > 0) { wc.right++; if (!e.deltaY) { a.textContent = '▶'; d.textContent = 'Right'; } }
+  drawWheel();
+}, { passive: false });
+$('w-reset').addEventListener('click', function () {
+  wc = { up: 0, down: 0, left: 0, right: 0 }; drawWheel();
+  $('warrow').textContent = '-'; $('wdir').textContent = 'Scroll here';
+});
+
+/* ---------- 3 movement ---------- */
+var pad = $('pad'), ctx = pad.getContext('2d'), pts = [], stamps = [], epsPeak = 0, pkx = 0, pky = 0, padW = 1, padH = 1;
+function sizePad() {
+  var r = pad.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  padW = r.width; padH = r.height; pad.width = Math.round(r.width * dpr); pad.height = Math.round(r.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+sizePad(); window.addEventListener('resize', sizePad);
+var raw = 'onpointerrawupdate' in window;
+$('evsrc').textContent = 'Source: ' + (raw ? 'pointerrawupdate' : 'pointermove');
+pad.addEventListener(raw ? 'pointerrawupdate' : 'pointermove', function (e) {
+  var r = pad.getBoundingClientRect(), now = performance.now();
+  pts.push({ x: e.clientX - r.left, y: e.clientY - r.top, t: now });
+  stamps.push(now);
+  var ax = Math.abs(e.movementX), ay = Math.abs(e.movementY);
+  if (ax > pkx) { pkx = ax; $('pkx').textContent = pkx; }
+  if (ay > pky) { pky = ay; $('pky').textContent = pky; }
+});
+function cssv(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+var accent = cssv('--ax-accent') || '#35c4d7';
+function frame() {
+  var now = performance.now();
+  while (pts.length && now - pts[0].t > 2000) pts.shift();
+  ctx.clearRect(0, 0, padW, padH);
+  ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.strokeStyle = accent;
+  for (var i = 1; i < pts.length; i++) {
+    ctx.globalAlpha = Math.max(0, 1 - (now - pts[i].t) / 2000);
+    ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+setInterval(function () {
+  var now = performance.now();
+  while (stamps.length && now - stamps[0] > 1000) stamps.shift();
+  var n = stamps.length; $('eps').textContent = n;
+  if (n > epsPeak) { epsPeak = n; $('epspk').textContent = n; }
+}, 200);
+$('m-reset').addEventListener('click', function () {
+  epsPeak = pkx = pky = 0; $('epspk').textContent = $('pkx').textContent = $('pky').textContent = 0;
+});
+/* drag test */
+(function () {
+  var box = $('dragbox'), zone = $('dragzone'), st = null, moved = 0;
+  box.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0) return;
+    box.setPointerCapture(e.pointerId);
+    st = { dx: e.clientX - box.offsetLeft, dy: e.clientY - box.offsetTop }; box.classList.add('on');
+  });
+  box.addEventListener('pointermove', function (e) {
+    if (!st) return;
+    var x = Math.max(0, Math.min(zone.clientWidth - box.offsetWidth, e.clientX - st.dx));
+    var y = Math.max(0, Math.min(zone.clientHeight - box.offsetHeight, e.clientY - st.dy));
+    box.style.left = x + 'px'; box.style.top = y + 'px'; moved++;
+  });
+  function end() { if (st) { st = null; box.classList.remove('on'); $('dragstat').textContent = 'Last drag: ' + moved + ' move events, box at x=' + box.offsetLeft + '.'; moved = 0; } }
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  box.addEventListener('lostpointercapture', end);
+})();
+
+/* ---------- 4 hold timer ---------- */
+var hold = null;
+function holdShow() {
+  var t = hold ? (performance.now() - hold.t0) / 1000 : hold === null ? holdLast : 0;
+  $('holdtime').firstChild.textContent = fmt(t) + ' ';
+  var cut = hold && t >= 5;
+  $('holdtime').className = cut ? 'cut' : '';
+  if (hold) $('holdwho').textContent = BTN[hold.b] + ' held' + (cut ? '. CUT THE LINK NOW' : '');
+}
+var holdLast = 0;
+window.addEventListener('pointerdown', function (e) {
+  if (hold || isCtl(e.target)) return;
+  hold = { b: e.button, t0: performance.now() }; holdShow();
+}, true);
+function holdEnd() {
+  if (!hold) return;
+  var t = (performance.now() - hold.t0) / 1000, b = hold.b; hold = null; holdLast = t;
+  $('holdtime').className = ''; $('holdtime').firstChild.textContent = fmt(t) + ' ';
+  $('holdwho').textContent = BTN[b] + ' released after ' + fmt(t) + ' s';
+  if (t >= 0.5) { S.hold.push({ b: BTN[b] || ('Button ' + b), held: t, cut: Math.max(0, t - 5) }); save(); drawHold(); }
+}
+window.addEventListener('pointerup', function (e) { if (hold && e.button === hold.b) holdEnd(); }, true);
+window.addEventListener('pointercancel', holdEnd, true);
+window.addEventListener('pointermove', function (e) {
+  /* lost release (e.g. outside the window): the buttons mask no longer has our button */
+  if (hold && MASK[hold.b] && !(e.buttons & MASK[hold.b]) && performance.now() - hold.t0 > 100) holdEnd();
+}, true);
+window.addEventListener('pointerup', function (e) { tileUp(e.button); }, true);
+setInterval(holdShow, 50);
+document.addEventListener('visibilitychange', holdShow);
+function drawHold() {
+  var tb = $('holdrows'); tb.innerHTML = '';
+  if (!S.hold.length) { tb.innerHTML = '<tr><td colspan="3" class="empty">No trials yet. Hold a button 0.5 s or more.</td></tr>'; return; }
+  S.hold.forEach(function (r) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + r.b + '</td><td class="num">' + fmt(r.held) + '</td><td class="num">' + fmt(r.cut) + '</td>';
+    tb.appendChild(tr);
+  });
+}
+$('h-clear').addEventListener('click', function () { S.hold = []; save(); drawHold(); });
+
+/* ---------- 5 reconnect ---------- */
+var arm = null, rtimer = null, rfinal = 0;
+function rShow() {
+  var t = arm ? (performance.now() - arm.t0) / 1000 : rfinal;
+  $('rtime').firstChild.textContent = fmt(t) + ' ';
+}
+function rStop(log) {
+  if (!arm) return;
+  var t = (performance.now() - arm.t0) / 1000; arm = null; rfinal = t; clearInterval(rtimer); rShow();
+  $('rstate').textContent = log ? 'Cursor moved after ' + fmt(t) + ' s' : 'Stopped at ' + fmt(t) + ' s';
+  if (log) { S.recon.push(t); save(); drawRecon(); }
+}
+$('r-arm').addEventListener('click', function () {
+  clearInterval(rtimer); rfinal = 0; arm = { t0: performance.now() };
+  $('rstate').textContent = 'Armed. Unplug and replug the Pico, then move the mouse.';
+  rtimer = setInterval(rShow, 40); rShow();
+});
+$('r-stop').addEventListener('click', function () { rStop(false); });
+$('r-reset').addEventListener('click', function () {
+  arm = null; clearInterval(rtimer); rfinal = 0; rShow(); $('rstate').textContent = 'Not armed.';
+});
+window.addEventListener('pointermove', function (e) {
+  if (!arm || performance.now() - arm.t0 < 500) return;
+  if (!e.movementX && !e.movementY) return;
+  rStop(true);
+}, true);
+function drawRecon() {
+  var tb = $('rrows'); tb.innerHTML = '';
+  if (!S.recon.length) { tb.innerHTML = '<tr><td colspan="3" class="empty">No trials yet. Click Arm.</td></tr>'; return; }
+  S.recon.forEach(function (t, i) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td class="num">' + (i + 1) + '</td><td>plug to working cursor</td><td class="num">' + fmt(t) + '</td>';
+    tb.appendChild(tr);
+  });
+}
+$('r-clear').addEventListener('click', function () { S.recon = []; save(); drawRecon(); });
+
+/* ---------- 6 serial ---------- */
+var logLines = [], logEl = $('log'), port = null, reader = null, closing = false, partial = '';
+function setSerial(txt, cls) { var s = $('s-status'); s.textContent = txt; s.className = 'ax-status ' + (cls || ''); }
+function addLog(line) {
+  logLines.push(line); if (logLines.length > 5000) logLines.shift();
+  var stick = logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 30;
+  logEl.textContent = logLines.join('\n');
+  if (stick) logEl.scrollTop = logEl.scrollHeight;
+}
+function serialUi(connected) { $('s-conn').disabled = connected; $('s-disc').disabled = !connected; }
+function handleText(txt) {
+  partial += txt; var parts = partial.split(/\r?\n|\r/); partial = parts.pop();
+  parts.forEach(addLog);
+}
+async function readLoop() {
+  var decoder = new TextDecoder();
+  try {
+    while (port && port.readable) {
+      reader = port.readable.getReader();
+      try {
+        for (;;) {
+          var r = await reader.read();
+          if (r.done) break;
+          handleText(decoder.decode(r.value, { stream: true }));
+        }
+      } finally { reader.releaseLock(); reader = null; }
+      if (closing) break;
+    }
+  } catch (err) {
+    if (!closing) addLog('[serial error: ' + err.message + ']');
+  }
+  if (partial) { addLog(partial); partial = ''; }
+  try { if (port) await port.close(); } catch (e) {}
+  port = null; serialUi(false);
+  setSerial(closing ? 'Disconnected' : 'Disconnected (unplugged?)', closing ? '' : 'warning');
+  closing = false;
+}
+if (!('serial' in navigator)) {
+  $('noserial').style.display = 'block'; $('s-conn').disabled = true; $('s-disc').disabled = true;
+} else {
+  serialUi(false);
+  $('s-conn').addEventListener('click', async function () {
+    try {
+      var p = await navigator.serial.requestPort();
+      await p.open({ baudRate: 115200 });
+      port = p; closing = false; partial = ''; serialUi(true); setSerial('Connected', 'live');
+      readLoop();
+    } catch (err) {
+      if (err.name !== 'NotFoundError') { setSerial('Failed: ' + err.message, 'critical'); }
+      else setSerial('No port chosen', '');
+    }
+  });
+  $('s-disc').addEventListener('click', async function () {
+    closing = true;
+    try { if (reader) await reader.cancel(); else if (port) { await port.close(); port = null; serialUi(false); setSerial('Disconnected', ''); closing = false; } } catch (e) {}
+  });
+  navigator.serial.addEventListener('disconnect', function () { setSerial('Disconnected (unplugged?)', 'warning'); });
+}
+$('s-clear').addEventListener('click', function () { logLines = []; logEl.textContent = ''; });
+$('s-copy').addEventListener('click', function () { copyText(logLines.join('\n'), 'Copied'); });
+
+/* ---------- 7 checklist + report ---------- */
+var ITEMS = [
+  'Pairs on first boot (LED fast blink then solid)',
+  'Movement',
+  'Left, right and middle buttons',
+  'Back and forward buttons',
+  'Scroll wheel, correct direction',
+  'Drag and double-click',
+  'Reconnects after unplugging the Pico (without re-pairing the mouse)',
+  'Reconnects after turning the mouse off and on',
+  'Reconnects after the mouse sleeps (idle 15 min)',
+  'Works after moving the Pico to another computer',
+  'Release build behaves the same as the debug build'
+];
+var OVERALL = ['Works fully', 'Works with a config flag', 'Partly works', 'Does not work'];
+function mkChecks() {
+  var c = $('checks');
+  ITEMS.forEach(function (t, i) {
+    var l = document.createElement('label'); l.className = 'chk';
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!S.checks[i];
+    cb.addEventListener('change', function () { S.checks[i] = cb.checked; save(); report(); });
+    l.appendChild(cb); l.appendChild(document.createTextNode(t)); c.appendChild(l);
+  });
+}
+function mkRadios(id, name, vals) {
+  var g = $(id); g.innerHTML = '';
+  vals.forEach(function (v) {
+    var l = document.createElement('label'); l.className = 'opt';
+    var r = document.createElement('input'); r.type = 'radio'; r.name = name; r.value = v; r.checked = S.radio[name] === v;
+    r.addEventListener('change', function () { S.radio[name] = v; save(); report(); });
+    l.appendChild(r); l.appendChild(document.createTextNode(v)); g.appendChild(l);
+  });
+}
+function median(a) {
+  var s = a.slice().sort(function (x, y) { return x - y; }), n = s.length;
+  return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+}
+function build() {
+  var o = [];
+  o.push('### Mouse', S.mouse || '(not given)', '');
+  o.push('### Board', 'Raspberry Pi Pico 2 W', '');
+  o.push('### Firmware', S.fw || '(not given)', '');
+  o.push('### Overall', S.radio.overall || '(not answered)', '');
+  o.push('### What works');
+  ITEMS.forEach(function (t, i) { o.push('- [' + (S.checks[i] ? 'x' : ' ') + '] ' + t); });
+  o.push('', '### Hot-swap time');
+  if (S.recon.length) o.push('best ' + fmt(Math.min.apply(null, S.recon)) + ' s, median ' + fmt(median(S.recon)) + ' s (' + S.recon.length + ' trials: ' + S.recon.map(fmt).join(', ') + ' s)');
+  else o.push('(no trials)');
+  o.push('', '### Stuck-click release after cut');
+  if (S.hold.length) S.hold.forEach(function (r) { o.push('- ' + r.b + ': held ' + fmt(r.held) + ' s, released ' + fmt(r.cut) + ' s after cut'); });
+  else o.push('(no trials)');
+  o.push('', '### Config flags needed');
+  var fl = [];
+  if (S.radio.lr === 'yes') fl.push('BUTTON_INDEX_BASE 1');
+  if (S.radio.sb === 'yes') fl.push('WHEEL_INVERT 1');
+  o.push(fl.length ? fl.join('\n') : (S.radio.lr && S.radio.sb ? 'None' : 'None so far (answer the Left/Scroll questions)'));
+  o.push('', '### Serial log', '```', logLines.join('\n'), '```');
+  return o.join('\n');
+}
+function report() { $('report').textContent = build(); }
+$('f-mouse').value = S.mouse; $('f-fw').value = S.fw;
+$('f-mouse').addEventListener('input', function (e) { S.mouse = e.target.value; save(); report(); });
+$('f-fw').addEventListener('input', function (e) { S.fw = e.target.value; save(); report(); });
+mkChecks();
+mkRadios('g-overall', 'overall', OVERALL);
+mkRadios('g-lr', 'lr', ['no', 'yes']);
+mkRadios('g-sb', 'sb', ['no', 'yes']);
+$('copy-report').addEventListener('click', function () { report(); copyText(build(), 'Copied'); });
+setInterval(function () { if (document.visibilityState === 'visible') report(); }, 2000);
+
+two($('reset-all'), 'Reset', function () {
+  S = fresh(); save();
+  document.querySelectorAll('#checks input').forEach(function (c) { c.checked = false; });
+  mkRadios('g-overall', 'overall', OVERALL); mkRadios('g-lr', 'lr', ['no', 'yes']); mkRadios('g-sb', 'sb', ['no', 'yes']);
+  $('f-mouse').value = ''; $('f-fw').value = '';
+  $('b-reset').click(); $('w-reset').click(); $('m-reset').click();
+  hold = null; holdLast = 0; holdShow(); $('holdwho').textContent = 'Idle. Press any mouse button.';
+  $('r-reset').click(); drawHold(); drawRecon(); report(); toast('Reset');
+});
+
+drawHold(); drawRecon(); report(); holdShow(); rShow();
+})();
+</script>
+</body>
+</html>

@@ -9,6 +9,8 @@ Firmware compiles in CI only (no local toolchain yet), and host tests and fuzzin
 
 ## Bring-up
 
+Step by step: [docs/hardware-test.md](docs/hardware-test.md).
+
 - [ ] Flash the UF2 from the CI artifact (hold BOOTSEL, plug in, drop the file on the RPI-RP2 / RP2350 drive)
 - [ ] Build once with `DEBUG 1` and watch the serial scan log
 - [ ] Pair: mouse in pairing mode, LED fast blink goes solid

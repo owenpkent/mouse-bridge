@@ -6,6 +6,15 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      button_index_base:
+        description: Build with BUTTON_INDEX_BASE 1 (left-click registers as right-click)
+        type: boolean
+        default: false
+      wheel_invert:
+        description: Build with WHEEL_INVERT 1 (scrolling runs backwards)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,6 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         board: [rpipico2w, rpipicow]
+        variant: ['', -debug]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,6 +39,21 @@ jobs:
           arduino-cli core update-index
           arduino-cli core install rp2040:rp2040
           arduino-cli core list
+      - name: Set config flags
+        env:
+          DEBUG_BUILD: ${{ matrix.variant == '-debug' }}
+          BUTTON_INDEX_BASE: ${{ inputs.button_index_base }}
+          WHEEL_INVERT: ${{ inputs.wheel_invert }}
+        run: |
+          sketch=firmware/mouse_bridge/mouse_bridge.ino
+          set_flag() {
+            sed -i "s/^#define $1 0$/#define $1 1/" "$sketch"
+            [ "$(sed -n "s/^#define $1 //p" "$sketch")" = 1 ] || { echo "could not set $1"; exit 1; }
+          }
+          if [ "$DEBUG_BUILD" = true ]; then set_flag DEBUG; fi
+          if [ "$BUTTON_INDEX_BASE" = true ]; then set_flag BUTTON_INDEX_BASE; fi
+          if [ "$WHEEL_INVERT" = true ]; then set_flag WHEEL_INVERT; fi
+          sed -n '/^#define/p' "$sketch"
       - name: Compile
         run: |
           arduino-cli compile \
@@ -36,11 +61,11 @@ jobs:
             --warnings default \
             --output-dir build \
             firmware/mouse_bridge
-          mv build/mouse_bridge.ino.uf2 "mouse_bridge-${{ matrix.board }}.uf2"
+          mv build/mouse_bridge.ino.uf2 "mouse_bridge-${{ matrix.board }}${{ matrix.variant }}.uf2"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mouse_bridge-${{ matrix.board }}
-          path: mouse_bridge-${{ matrix.board }}.uf2
+          name: mouse_bridge-${{ matrix.board }}${{ matrix.variant }}
+          path: mouse_bridge-${{ matrix.board }}${{ matrix.variant }}.uf2
           retention-days: 7
 
   compile-esp32s31:

@@ -60,7 +60,7 @@ Flags at the top of the sketch:
 |---|---|
 | `BUTTON_INDEX_BASE` | Set to 1 if left-click registers as right-click |
 | `WHEEL_INVERT` | Set to 1 if scrolling runs backwards |
-| `DEBUG` | Serial log at 115200 baud (scan results, connect attempts) |
+| `DEBUG` | Serial log at 115200 baud (scan results, connect attempts). CI also builds a ready-made `-debug.uf2` |
 
 ## How it works
 
