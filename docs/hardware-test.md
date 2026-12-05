@@ -60,7 +60,7 @@ None of these may need the mouse's pairing mode. Move or click the mouse to wake
 2. **Mouse power cycle**: turn the mouse off and on with the Pico plugged in. Pass: LED slow blink while it is off, then solid, and the cursor works.
 3. **Mouse sleep**: leave the mouse idle 15 minutes, then click. Pass: the cursor works again. If the mouse kept the link while asleep, the LED stays solid throughout; slow blink only appears if the link dropped.
 
-If a case only recovers after pairing mode, copy the log, including the lines after the `--- Pico reconnected ---` marker: the reconnect approach needs changing.
+If a case only recovers after pairing mode, copy the log, including the lines after the last `--- Pico reconnected` marker (the page adds one whether the log reopens by itself or you pick the Pico again): the reconnect approach needs changing.
 
 ## 5. Hot swap (question 4)
 
