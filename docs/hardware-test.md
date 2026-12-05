@@ -64,19 +64,19 @@ If a case only recovers after pairing mode, copy the log, including the lines af
 
 ## 5. Hot swap (question 4)
 
-The time that matters is from plugging into a computer to a working cursor on that computer. Measure it on the test computer as the destination:
+The time that matters is from plugging into a computer to a working cursor on that computer. Measure it on the test computer as the destination. The page is armed while the bridge still works, so the bridged mouse can be your only pointer:
 
-1. Plug the Pico into the second computer. Pass: it works there with no driver prompt and no pairing. Optional: check it also works at a BIOS or login screen.
-2. Unplug it and hold it ready by the test computer's USB port.
-3. In the page's **Hot-swap stopwatch**, click **Arm** with your usual pointer. After a 3 s countdown it beeps and shows PLUG IN NOW: plug the Pico in and keep moving the Bluetooth mouse. The first movement stops the clock.
-4. Do steps 1 to 3 three times. The times include your reaction to the cue.
+1. With the Pico plugged into the test computer, leave the pointer over the page and click one of the **Arm** buttons in the **Hot-swap stopwatch**. Pick a delay long enough for the round trip (1 or 2 min is usually right; 3 s if you have another pointer on this computer).
+2. Unplug the Pico and plug it into the second computer. Pass: it works there with no driver prompt and no pairing. Optional: check it also works at a BIOS or login screen.
+3. Unplug it and come back. Short ticks count down the last 3 s; at the long beep (PLUG IN NOW) plug it into the test computer and keep moving the Bluetooth mouse. The first movement stops the clock.
+4. Do this three times. The times include your reaction to the beep. If you were late back, click **Remove** on that row.
 
 ## 6. Stuck click (question 6)
 
-1. In the page's hold timer panel, click **Arm: power-off trial**, then tape the left button down. The timer starts.
+1. In the page's hold timer panel, click **Arm: power-off trial**, move the pointer onto the big timer numbers (presses over buttons are ignored), then tape the left button down. The timer starts.
 2. At 5.00 s the page beeps and shows CUT THE LINK NOW: **turn the mouse off**. The "after cut" column is how long the computer kept the button held, plus your reaction time. Under a second plus reaction if the mouse disconnects cleanly when switched off; up to about 20 s if it just goes dead.
 3. Turn the mouse back on, let it reconnect, remove the tape.
-4. Click **Arm: tin trial**, tape the button down again, and at the cue **shut the mouse in the metal tin**. Expect up to about 20 s (the Bluetooth supervision timeout). Remove the tape afterwards.
+4. Click **Arm: tin trial**, move onto the timer numbers again, tape the button down, and at the cue **shut the mouse in the metal tin**. Expect up to about 20 s (the Bluetooth supervision timeout). Remove the tape afterwards.
 
 Only armed trials are logged, so the 30 s drag in step 3 does not count. Anything near 20 s on the tin test is the known limit, not a failure, but note it.
 
