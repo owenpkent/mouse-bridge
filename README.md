@@ -44,7 +44,7 @@ An [experimental ESP32-S31 port](firmware/mouse_bridge_esp32s31/README.md) also 
 
 | LED | Meaning |
 |---|---|
-| Fast blink | Pairing: put the mouse in pairing mode |
+| Fast blink | Pairing: put the mouse in pairing mode. The LED holds still during each 5 s scan, so it changes only between scans until a mouse is found |
 | Slow blink | Reconnecting: move or click the mouse to wake it |
 | Solid | Connected |
 

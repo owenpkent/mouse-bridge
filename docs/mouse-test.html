@@ -126,19 +126,23 @@
 <!-- 4 Hold timer -->
 <section class="ax-panel" id="p-hold">
   <h2>4 Hold timer (stuck click)</h2>
-  <p class="hint">Tape or clip a mouse button down. When the timer passes 5.00 s, cut the link: power off the mouse, or shut it in a metal tin. Release time after the cut = held minus 5. Holds under 0.5 s are not logged. Buttons on this page are ignored.</p>
+  <p class="hint">Click a trial button, then tape or clip a mouse button down. At 5.00 s the page beeps and shows CUT THE LINK NOW: power off the mouse, or shut it in the metal tin. "After cut" is held minus 5, so it includes your reaction to the cue. Only armed trials are logged; other holds (drags) just show the timer.</p>
+  <div class="row">
+    <button class="ax-btn big" id="h-arm-off">Arm: power-off trial</button>
+    <button class="ax-btn big" id="h-arm-tin">Arm: tin trial</button>
+  </div>
   <div id="holdtime">0.00 <small class="ax-muted" style="font-size:24px">s</small></div>
   <div id="holdwho">Idle. Press any mouse button.</div>
   <div class="scroll">
-    <table><thead><tr><th>Button</th><th class="num">Held, s</th><th class="num">After cut, s</th></tr></thead><tbody id="holdrows"></tbody></table>
+    <table><thead><tr><th>Trial</th><th class="num">Held, s</th><th class="num">After cut, s</th></tr></thead><tbody id="holdrows"></tbody></table>
   </div>
   <div class="row"><button class="ax-btn" id="h-clear">Clear trials</button></div>
 </section>
 
 <!-- 5 Reconnect -->
 <section class="ax-panel" id="p-recon">
-  <h2>5 Reconnect stopwatch</h2>
-  <p class="hint">Click Arm, then unplug and replug the Pico (or plug it into this computer), then move the Bluetooth mouse. The first move stops the clock, so it includes the unplug. Keep hands off any other pointing device while armed.</p>
+  <h2>5 Hot-swap stopwatch</h2>
+  <p class="hint">Run this on the computer the Pico is moving to. Hold the unplugged Pico ready, click Arm, and plug it in when the page beeps and shows PLUG IN NOW. Keep moving the Bluetooth mouse: the first move stops the clock. Keep hands off any other pointing device while armed.</p>
   <div id="rtime">0.00 <small class="ax-muted" style="font-size:24px">s</small></div>
   <div id="rstate">Not armed.</div>
   <div class="row">
@@ -185,6 +189,7 @@
   <div class="row">
     <button class="ax-btn primary huge" id="copy-report">Copy report</button>
   </div>
+  <p class="hint">The report's serial log has nearby device names removed and Bluetooth addresses replaced with dev1, dev2 and so on. Still read it before posting.</p>
   <pre id="report" style="max-height:260px;overflow:auto;background:var(--ax-bg);border:1px solid var(--ax-border);padding:8px;font:12px/1.4 var(--ax-font-mono);white-space:pre-wrap;margin:0"></pre>
 </section>
 
@@ -238,6 +243,16 @@ function copyText(text, okMsg) {
   } else fallback();
 }
 function fmt(n) { return n.toFixed(2); }
+var actx = null;
+function beep(freq, ms) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    var o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = freq || 880; g.gain.value = 0.2;
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + (ms || 250) / 1000);
+  } catch (e) {}
+}
 
 /* ---------- global click hygiene ---------- */
 document.addEventListener('contextmenu', function (e) {
@@ -356,25 +371,33 @@ $('m-reset').addEventListener('click', function () {
 })();
 
 /* ---------- 4 hold timer ---------- */
-var hold = null;
+var hold = null, trialArm = null;
+var TRIAL = { off: 'Power off', tin: 'Metal tin' };
 function holdShow() {
   var t = hold ? (performance.now() - hold.t0) / 1000 : hold === null ? holdLast : 0;
   $('holdtime').firstChild.textContent = fmt(t) + ' ';
-  var cut = hold && t >= 5;
+  var cut = hold && hold.trial && t >= 5;
+  if (cut && !hold.cued) { hold.cued = true; beep(880, 400); }
   $('holdtime').className = cut ? 'cut' : '';
-  if (hold) $('holdwho').textContent = BTN[hold.b] + ' held' + (cut ? '. CUT THE LINK NOW' : '');
+  if (hold) $('holdwho').textContent = BTN[hold.b] + ' held' + (hold.trial ? ' (' + TRIAL[hold.trial] + ' trial)' : '') + (cut ? '. CUT THE LINK NOW' : '');
+  else if (trialArm) $('holdwho').textContent = TRIAL[trialArm] + ' trial armed. Tape a button down.';
 }
+function armTrial(k) { trialArm = k; holdLast = 0; holdShow(); }
+$('h-arm-off').addEventListener('click', function () { armTrial('off'); });
+$('h-arm-tin').addEventListener('click', function () { armTrial('tin'); });
 var holdLast = 0;
 window.addEventListener('pointerdown', function (e) {
   if (hold || isCtl(e.target)) return;
-  hold = { b: e.button, t0: performance.now() }; holdShow();
+  hold = { b: e.button, t0: performance.now(), trial: trialArm, cued: false }; trialArm = null; holdShow();
 }, true);
 function holdEnd() {
   if (!hold) return;
-  var t = (performance.now() - hold.t0) / 1000, b = hold.b; hold = null; holdLast = t;
+  var t = (performance.now() - hold.t0) / 1000, b = hold.b, trial = hold.trial; hold = null; holdLast = t;
   $('holdtime').className = ''; $('holdtime').firstChild.textContent = fmt(t) + ' ';
   $('holdwho').textContent = BTN[b] + ' released after ' + fmt(t) + ' s';
-  if (t >= 0.5) { S.hold.push({ b: BTN[b] || ('Button ' + b), held: t, cut: Math.max(0, t - 5) }); save(); drawHold(); }
+  if (!trial) return;
+  if (t < 5) { $('holdwho').textContent = 'Released before the cue (' + fmt(t) + ' s). Trial not logged; arm again.'; return; }
+  S.hold.push({ b: TRIAL[trial] + ', ' + (BTN[b] || ('Button ' + b)), held: t, cut: t - 5 }); save(); drawHold();
 }
 window.addEventListener('pointerup', function (e) { if (hold && e.button === hold.b) holdEnd(); }, true);
 window.addEventListener('pointercancel', holdEnd, true);
@@ -387,7 +410,7 @@ setInterval(holdShow, 50);
 document.addEventListener('visibilitychange', holdShow);
 function drawHold() {
   var tb = $('holdrows'); tb.innerHTML = '';
-  if (!S.hold.length) { tb.innerHTML = '<tr><td colspan="3" class="empty">No trials yet. Hold a button 0.5 s or more.</td></tr>'; return; }
+  if (!S.hold.length) { tb.innerHTML = '<tr><td colspan="3" class="empty">No trials yet. Click a trial button first.</td></tr>'; return; }
   S.hold.forEach(function (r) {
     var tr = document.createElement('tr');
     tr.innerHTML = '<td>' + r.b + '</td><td class="num">' + fmt(r.held) + '</td><td class="num">' + fmt(r.cut) + '</td>';
@@ -397,20 +420,27 @@ function drawHold() {
 $('h-clear').addEventListener('click', function () { S.hold = []; save(); drawHold(); });
 
 /* ---------- 5 reconnect ---------- */
-var arm = null, rtimer = null, rfinal = 0;
+var arm = null, rtimer = null, rfinal = 0, CUE_S = 3;
 function rShow() {
+  if (arm && !arm.go) {
+    var left = CUE_S - (performance.now() - arm.a0) / 1000;
+    if (left > 0) { $('rtime').firstChild.textContent = '-' + fmt(left) + ' '; return; }
+    arm.go = true; arm.t0 = performance.now(); beep(660, 400);
+    $('rstate').textContent = 'PLUG IN NOW, then keep moving the mouse.';
+  }
   var t = arm ? (performance.now() - arm.t0) / 1000 : rfinal;
   $('rtime').firstChild.textContent = fmt(t) + ' ';
 }
 function rStop(log) {
   if (!arm) return;
+  if (!arm.go) { arm = null; clearInterval(rtimer); rfinal = 0; rShow(); $('rstate').textContent = 'Stopped before the cue.'; return; }
   var t = (performance.now() - arm.t0) / 1000; arm = null; rfinal = t; clearInterval(rtimer); rShow();
   $('rstate').textContent = log ? 'Cursor moved after ' + fmt(t) + ' s' : 'Stopped at ' + fmt(t) + ' s';
   if (log) { S.recon.push(t); save(); drawRecon(); }
 }
 $('r-arm').addEventListener('click', function () {
-  clearInterval(rtimer); rfinal = 0; arm = { t0: performance.now() };
-  $('rstate').textContent = 'Armed. Unplug and replug the Pico, then move the mouse.';
+  clearInterval(rtimer); rfinal = 0; arm = { a0: performance.now(), go: false };
+  $('rstate').textContent = 'Armed. Get ready to plug the Pico in.';
   rtimer = setInterval(rShow, 40); rShow();
 });
 $('r-stop').addEventListener('click', function () { rStop(false); });
@@ -418,13 +448,13 @@ $('r-reset').addEventListener('click', function () {
   arm = null; clearInterval(rtimer); rfinal = 0; rShow(); $('rstate').textContent = 'Not armed.';
 });
 window.addEventListener('pointermove', function (e) {
-  if (!arm || performance.now() - arm.t0 < 500) return;
+  if (!arm || !arm.go || performance.now() - arm.t0 < 300) return;
   if (!e.movementX && !e.movementY) return;
   rStop(true);
 }, true);
 function drawRecon() {
   var tb = $('rrows'); tb.innerHTML = '';
-  if (!S.recon.length) { tb.innerHTML = '<tr><td colspan="3" class="empty">No trials yet. Click Arm.</td></tr>'; return; }
+  if (!S.recon.length) { tb.innerHTML = '<tr><td colspan="3" class="empty">No trials yet. Click Arm on the destination computer.</td></tr>'; return; }
   S.recon.forEach(function (t, i) {
     var tr = document.createElement('tr');
     tr.innerHTML = '<td class="num">' + (i + 1) + '</td><td>plug to working cursor</td><td class="num">' + fmt(t) + '</td>';
@@ -434,7 +464,7 @@ function drawRecon() {
 $('r-clear').addEventListener('click', function () { S.recon = []; save(); drawRecon(); });
 
 /* ---------- 6 serial ---------- */
-var logLines = [], logEl = $('log'), port = null, reader = null, closing = false, partial = '';
+var logLines = [], logEl = $('log'), port = null, reader = null, closing = false, partial = '', wantSerial = false;
 function setSerial(txt, cls) { var s = $('s-status'); s.textContent = txt; s.className = 'ax-status ' + (cls || ''); }
 function addLog(line) {
   logLines.push(line); if (logLines.length > 5000) logLines.shift();
@@ -478,7 +508,7 @@ if (!('serial' in navigator)) {
     try {
       var p = await navigator.serial.requestPort();
       await p.open({ baudRate: 115200 });
-      port = p; closing = false; partial = ''; serialUi(true); setSerial('Connected', 'live');
+      port = p; closing = false; partial = ''; wantSerial = true; serialUi(true); setSerial('Connected', 'live');
       readLoop();
     } catch (err) {
       if (err.name !== 'NotFoundError') { setSerial('Failed: ' + err.message, 'critical'); }
@@ -486,17 +516,34 @@ if (!('serial' in navigator)) {
     }
   });
   $('s-disc').addEventListener('click', async function () {
-    closing = true;
+    closing = true; wantSerial = false;
     try { if (reader) await reader.cancel(); else if (port) { await port.close(); port = null; serialUi(false); setSerial('Disconnected', ''); closing = false; } } catch (e) {}
   });
-  navigator.serial.addEventListener('disconnect', function () { setSerial('Disconnected (unplugged?)', 'warning'); });
+  navigator.serial.addEventListener('disconnect', function () {
+    if (wantSerial) addLog('--- Pico unplugged ' + new Date().toLocaleTimeString() + ' ---');
+    setSerial(wantSerial ? 'Unplugged. Will reconnect when the Pico is back.' : 'Disconnected (unplugged?)', 'warning');
+  });
+  /* A port granted earlier comes back on replug: reopen it so the boot and reconnect log is kept. */
+  navigator.serial.addEventListener('connect', async function (e) {
+    if (!wantSerial || port) return;
+    var p = e.target;
+    for (var i = 0; i < 10 && !port; i++) {
+      try {
+        await p.open({ baudRate: 115200 });
+        port = p; closing = false; partial = ''; serialUi(true); setSerial('Reconnected', 'live');
+        addLog('--- Pico reconnected ' + new Date().toLocaleTimeString() + ' ---');
+        readLoop();
+      } catch (err) { await new Promise(function (r) { setTimeout(r, 300); }); }
+    }
+    if (!port) setSerial('Pico is back but the log did not reopen. Click Connect serial.', 'warning');
+  });
 }
 $('s-clear').addEventListener('click', function () { logLines = []; logEl.textContent = ''; });
 $('s-copy').addEventListener('click', function () { copyText(logLines.join('\n'), 'Copied'); });
 
 /* ---------- 7 checklist + report ---------- */
 var ITEMS = [
-  'Pairs on first boot (LED fast blink then solid)',
+  'Pairs on first boot (LED solid, cursor works)',
   'Movement',
   'Left, right and middle buttons',
   'Back and forward buttons',
@@ -504,7 +551,7 @@ var ITEMS = [
   'Drag and double-click',
   'Reconnects after unplugging the Pico (without re-pairing the mouse)',
   'Reconnects after turning the mouse off and on',
-  'Reconnects after the mouse sleeps (idle 15 min)',
+  'Works again after the mouse sleeps (idle 15 min)',
   'Works after moving the Pico to another computer',
   'Release build behaves the same as the debug build'
 ];
@@ -531,6 +578,16 @@ function median(a) {
   var s = a.slice().sort(function (x, y) { return x - y; }), n = s.length;
   return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
 }
+/* Scan lines list every discoverable device nearby: drop names, replace addresses. */
+function redactLog(lines) {
+  var ids = {}, n = 0;
+  var MAC = /\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b/g;
+  var SCAN = /^(\s*\S+\s+cod=0x[0-9A-Fa-f]+\s+rssi=-?\d+)\s\s.*?(\s\s<- pointing device)?$/;
+  return lines.map(function (l) {
+    l = l.replace(MAC, function (m) { var k = m.toUpperCase(); return ids[k] || (ids[k] = 'dev' + (++n)); });
+    return l.replace(SCAN, function (_, head, ptr) { return head + '  [name removed]' + (ptr || ''); });
+  });
+}
 function build() {
   var o = [];
   o.push('### Mouse', S.mouse || '(not given)', '');
@@ -550,7 +607,7 @@ function build() {
   if (S.radio.lr === 'yes') fl.push('BUTTON_INDEX_BASE 1');
   if (S.radio.sb === 'yes') fl.push('WHEEL_INVERT 1');
   o.push(fl.length ? fl.join('\n') : (S.radio.lr && S.radio.sb ? 'None' : 'None so far (answer the Left/Scroll questions)'));
-  o.push('', '### Serial log', '```', logLines.join('\n'), '```');
+  o.push('', '### Serial log (names and addresses removed)', '```', redactLog(logLines).join('\n'), '```');
   return o.join('\n');
 }
 function report() { $('report').textContent = build(); }
@@ -570,7 +627,7 @@ two($('reset-all'), 'Reset', function () {
   mkRadios('g-overall', 'overall', OVERALL); mkRadios('g-lr', 'lr', ['no', 'yes']); mkRadios('g-sb', 'sb', ['no', 'yes']);
   $('f-mouse').value = ''; $('f-fw').value = '';
   $('b-reset').click(); $('w-reset').click(); $('m-reset').click();
-  hold = null; holdLast = 0; holdShow(); $('holdwho').textContent = 'Idle. Press any mouse button.';
+  hold = null; trialArm = null; holdLast = 0; holdShow(); $('holdwho').textContent = 'Idle. Press any mouse button.';
   $('r-reset').click(); drawHold(); drawRecon(); report(); toast('Reset');
 });
 
