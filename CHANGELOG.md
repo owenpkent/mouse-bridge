@@ -8,6 +8,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - Experimental, untested ESP32-S31 firmware in `firmware/mouse_bridge_esp32s31`, with a CI build.
 - Host unit tests in `tests/host`, and a libFuzzer harness in `tests/fuzz` that runs on pull requests and nightly.
+- Hardware test procedure in `docs/hardware-test.md`, and a companion page, `docs/mouse-test.html`, for running it in Chrome: button, wheel and movement checks, stuck-click and hot-swap timers, a Web Serial log reader, and a copyable mouse report with nearby device names and addresses removed.
+- CI builds a `-debug.uf2` (serial logging on) for each board, and **Run workflow** has tickboxes for `BUTTON_INDEX_BASE` and `WHEEL_INVERT`, so neither needs a local toolchain.
 
 ### Changed
 

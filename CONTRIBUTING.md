@@ -4,20 +4,20 @@ Thanks for helping. The most useful thing right now is **testing on real hardwar
 
 ## Ways to help
 
-- **Mouse reports.** Flash a release, pair your mouse, and file a [mouse report](https://github.com/owenpkent/mouse-bridge/issues/new?template=mouse-report.yml). Reports of mice that *don't* work are just as valuable.
+- **Mouse reports.** Follow the [hardware test procedure](docs/hardware-test.md) with its [test page](docs/mouse-test.html), then paste the page's report into a [mouse report](https://github.com/owenpkent/mouse-bridge/issues/new?template=mouse-report.yml). Reports of mice that *don't* work are just as valuable.
 - **Bug reports.** Use the [bug template](https://github.com/owenpkent/mouse-bridge/issues/new?template=bug-report.yml) and include a serial log (see below).
 - **Code.** Fixes for the open questions in [TODO.md](TODO.md) are especially welcome.
 - **Questions and ideas** go in [Discussions](https://github.com/owenpkent/mouse-bridge/discussions).
 
 ## Getting a serial log
 
-1. Set `#define DEBUG 1` at the top of [mouse_bridge.ino](firmware/mouse_bridge/mouse_bridge.ino) and build (below).
-2. Open the Pico's serial port at 115200 baud (Arduino IDE Serial Monitor, PuTTY, `screen`, etc.).
-3. The log shows every device found in the scan, with its Class of Device, and each connect attempt.
+1. Flash the `-debug.uf2` from a CI run (or set `#define DEBUG 1` at the top of [mouse_bridge.ino](firmware/mouse_bridge/mouse_bridge.ino) and build it yourself, below).
+2. Open the Pico's serial port at 115200 baud: **Connect serial** in the [test page](docs/mouse-test.html) (Chrome or Edge), or any serial terminal.
+3. The log shows every device found in the scan, with its Class of Device, and each connect attempt. It includes the names and addresses of every discoverable device nearby: the test page's **Copy report** removes them, but a log copied any other way needs them removed by hand before posting.
 
 ## Building
 
-No local toolchain is required: every pull request and push to `main` is compiled by CI, and the `.uf2` files appear as build artifacts on the run page. The experimental ESP32-S31 port has its own [build notes](firmware/mouse_bridge_esp32s31/README.md#build).
+No local toolchain is required: every pull request and push to `main` is compiled by CI, and the `.uf2` files (normal and `-debug`) appear as build artifacts on the run page. To build with `BUTTON_INDEX_BASE` or `WHEEL_INVERT` set, click **Run workflow** on the `build` workflow and tick the flag; without write access, do that in your fork after enabling Actions there. The experimental ESP32-S31 port has its own [build notes](firmware/mouse_bridge_esp32s31/README.md#build).
 
 To build locally with [arduino-cli](https://arduino.github.io/arduino-cli/):
 

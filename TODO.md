@@ -4,16 +4,16 @@ Firmware compiles in CI only (no local toolchain yet), and host tests and fuzzin
 
 ## Get hardware
 
-- [ ] Raspberry Pi Pico 2 W (or Pico W, or Pimoroni Pico Plus 2 W for USB-C)
-- [ ] Micro-USB data cable (not charge-only)
+- [x] Raspberry Pi Pico 2 W (or Pico W, or Pimoroni Pico Plus 2 W for USB-C). Arrived 2026-12-05.
+- [x] Micro-USB data cable (not charge-only)
 
 ## Bring-up
 
 Step by step: [docs/hardware-test.md](docs/hardware-test.md).
 
-- [ ] Flash the UF2 from the CI artifact (hold BOOTSEL, plug in, drop the file on the RPI-RP2 / RP2350 drive)
-- [ ] Build once with `DEBUG 1` and watch the serial scan log
-- [ ] Pair: mouse in pairing mode, LED fast blink goes solid
+- [ ] Flash the `-debug.uf2` from the CI artifact (hold BOOTSEL, plug in, drop the file on the RPI-RP2 / RP2350 drive)
+- [ ] Watch the serial scan log (test page's **Connect serial**)
+- [ ] Pair: mouse in pairing mode, `Paired and saved` in the log, LED goes solid
 - [ ] Movement, wheel, left / right / middle all correct
 
 ## Open questions (from the design summary)

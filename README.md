@@ -6,7 +6,7 @@ Use one **Bluetooth Classic** mouse with several computers by moving a small don
 
 A normal Bluetooth adapter is only a radio: the pairing lives in the computer's OS, so the mouse stays tied to one machine (and Bluetooth mice bypass KVM switches for the same reason). mouse-bridge is a **HID proxy** instead. A Raspberry Pi Pico 2 W pairs with the mouse, keeps the pairing in its own flash, and shows up on any computer as an ordinary wired USB mouse.
 
-Status: firmware builds in CI but is **not yet tested on hardware**. If you have a Pico W or Pico 2 W and a Bluetooth mouse, a [mouse report](https://github.com/owenpkent/mouse-bridge/issues/new?template=mouse-report.yml) is the most useful contribution right now. See [TODO.md](TODO.md).
+Status: firmware builds in CI but is **not yet tested on hardware**. If you have a Pico W or Pico 2 W and a Bluetooth mouse, a [mouse report](https://github.com/owenpkent/mouse-bridge/issues/new?template=mouse-report.yml) is the most useful contribution right now: the [hardware test procedure](docs/hardware-test.md) walks through it. See [TODO.md](TODO.md).
 
 ## Why this exists
 

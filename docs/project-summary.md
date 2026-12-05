@@ -75,7 +75,7 @@ Arduino sketch for the arduino-pico core (Earle Philhower).
 
 ## Status
 
-Firmware compiles in CI, not yet tested on hardware. Host unit tests and fuzzing cover the pure logic and the ESP32-S31 report path, but not Bluetooth or USB behavior on a real board.
+Firmware compiles in CI, not yet tested on hardware. Host unit tests and fuzzing cover the pure logic and the ESP32-S31 report path, but not Bluetooth or USB behavior on a real board. A Pico 2 W arrived on 2026-12-05; the first hardware pass follows [hardware-test.md](hardware-test.md), and its results go in that file's results table.
 
 ## Open questions to test
 
@@ -94,10 +94,9 @@ Firmware compiles in CI, not yet tested on hardware. Host unit tests and fuzzing
 
 ## Next steps
 
-1. Get a Pico 2 W and flash `mouse_bridge.ino`
-2. Pair and verify movement, buttons, and wheel
-3. Test unplug, replug, and moving between computers
-4. Optional: design and print an enclosure
+1. Run the [hardware test procedure](hardware-test.md) on the Pico 2 W: pair, verify movement, buttons and wheel, then unplug, replug, and move between computers
+2. Record results there and file a mouse report
+3. Optional: design and print an enclosure
 
 ## References
 
