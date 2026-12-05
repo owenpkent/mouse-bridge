@@ -30,7 +30,7 @@ The LED is not a reliable check yet: it holds still during each 5 s scan, so in 
 
 No serial port, or no scan lines: note it, then try the release UF2 to tell a firmware fault from a debug-build one.
 
-The page reopens the log by itself whenever the Pico is replugged later. If the status says it could not, click **Connect serial** again before going on, so the log covers what happens next.
+When the Pico is replugged later, the page reopens the log by itself if the browser can tell it is the same port. Otherwise the status asks you to click **Connect serial** and pick the Pico again; do that before going on, so the log covers what happens next. (The browser cannot tell two Picos apart, so the page asks rather than guess.)
 
 ## 2. Pair
 
@@ -66,10 +66,12 @@ If a case only recovers after pairing mode, copy the log, including the lines af
 
 The time that matters is from plugging into a computer to a working cursor on that computer. Measure it on the test computer as the destination. The page is armed while the bridge still works, so the bridged mouse can be your only pointer:
 
-1. With the Pico plugged into the test computer, leave the pointer over the page and click one of the **Arm** buttons in the **Hot-swap stopwatch**. Pick a delay long enough for the round trip (1 or 2 min is usually right; 3 s if you have another pointer on this computer).
+1. With the Pico plugged into the test computer, leave the pointer over the page and click one of the **Arm** buttons in the **Hot-swap stopwatch**. Pick a delay long enough for the round trip: 1 or 2 min is usually right. The debug build alone can spend 3 s at boot waiting for a serial connection.
 2. Unplug the Pico and plug it into the second computer. Pass: it works there with no driver prompt and no pairing. Optional: check it also works at a BIOS or login screen.
 3. Unplug it and come back. Short ticks count down the last 3 s; at the long beep (PLUG IN NOW) plug it into the test computer and keep moving the Bluetooth mouse. The first movement stops the clock.
 4. Do this three times. The times include your reaction to the beep. If you were late back, click **Remove** on that row.
+
+With another pointer on the test computer you can skip the long delay: do step 2 first, come back holding the unplugged Pico, then click **Arm, 3 s** with that pointer and plug in at the beep.
 
 ## 6. Stuck click (question 6)
 

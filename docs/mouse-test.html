@@ -142,7 +142,7 @@
 <!-- 5 Reconnect -->
 <section class="ax-panel" id="p-recon">
   <h2>5 Hot-swap stopwatch</h2>
-  <p class="hint">Run this on the computer the Pico is moving to, and arm it while the bridge still works here. Pick a delay long enough to unplug, try the other computer, and come back. Short ticks count down the last 3 s; at the long beep (PLUG IN NOW) plug the Pico in and keep moving the Bluetooth mouse with the pointer over this page. The first move stops the clock. A late plug-in inflates the time: remove that row. Keep hands off any other pointing device while armed.</p>
+  <p class="hint">Run this on the computer the Pico is moving to, and arm it while the bridge still works here. Pick a delay long enough to unplug, try the other computer, and come back. With another pointer on this computer, do the round trip first and use Arm, 3 s once you are back holding the unplugged Pico. Short ticks count down the last 3 s; at the long beep (PLUG IN NOW) plug the Pico in and keep moving the Bluetooth mouse with the pointer over this page. The first move stops the clock. A late plug-in inflates the time: remove that row. Keep hands off any other pointing device while armed.</p>
   <div id="rtime">0.00 <small class="ax-muted" style="font-size:24px">s</small></div>
   <div id="rstate">Not armed.</div>
   <div class="row">
@@ -491,8 +491,13 @@ document.addEventListener('click', function (e) {
 });
 
 /* ---------- 6 serial ---------- */
-var logLines = [], logEl = $('log'), port = null, reader = null, closing = false, partial = '', wantSerial = false;
-var portInfo = null, pending = null, reopening = false;
+/* One session at a time. Each session owns its port and reader; a newer open
+   attempt (manual or automatic) bumps gen, and anything older closes itself.
+   Web Serial exposes no serial number, so a returning port is reopened
+   automatically only if the browser hands back the very object the tester
+   picked; otherwise the tester picks again. */
+var logLines = [], logEl = $('log'), partial = '';
+var cur = null, gen = 0, chosen = null, wantSerial = false, pendingReplug = false;
 function setSerial(txt, cls) { var s = $('s-status'); s.textContent = txt; s.className = 'ax-status ' + (cls || ''); }
 function addLog(line) {
   logLines.push(line); if (logLines.length > 5000) logLines.shift();
@@ -500,86 +505,99 @@ function addLog(line) {
   logEl.textContent = logLines.join('\n');
   if (stick) logEl.scrollTop = logEl.scrollHeight;
 }
-function serialUi(connected) { $('s-conn').disabled = connected; $('s-disc').disabled = !connected; }
+function serialUi() { $('s-conn').disabled = !!cur; $('s-disc').disabled = !cur && !wantSerial; }
 function handleText(txt) {
   partial += txt; var parts = partial.split(/\r?\n|\r/); partial = parts.pop();
   parts.forEach(addLog);
 }
-async function readLoop() {
-  var decoder = new TextDecoder();
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+function clock() { var d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); }
+function marker(what) { addLog('--- Pico ' + what + ' ' + clock() + ' ---'); }
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+async function readLoop(s) {
+  var dec = new TextDecoder();
   try {
-    while (port && port.readable) {
-      reader = port.readable.getReader();
+    while (s.port.readable && !s.closing) {
+      s.reader = s.port.readable.getReader();
       try {
         for (;;) {
-          var r = await reader.read();
+          var r = await s.reader.read();
           if (r.done) break;
-          handleText(decoder.decode(r.value, { stream: true }));
+          if (cur === s) handleText(dec.decode(r.value, { stream: true }));
         }
-      } finally { reader.releaseLock(); reader = null; }
-      if (closing) break;
+      } finally { s.reader.releaseLock(); s.reader = null; }
     }
   } catch (err) {
-    if (!closing) addLog('[serial error: ' + err.message + ']');
+    if (!s.closing && cur === s) addLog('[serial error: ' + err.message + ']');
   }
+  try { await s.port.close(); } catch (e) {}
+  s.done = true;
+  if (cur !== s) return;
   if (partial) { addLog(partial); partial = ''; }
-  try { if (port) await port.close(); } catch (e) {}
-  port = null; serialUi(false);
-  setSerial(closing ? 'Disconnected' : (wantSerial ? 'Unplugged. Will reconnect when the Pico is back.' : 'Disconnected (unplugged?)'), closing ? '' : 'warning');
-  closing = false;
-  /* a replug that arrived while this reader was still closing */
-  if (pending) { var q = pending; pending = null; tryReconnect(q); }
+  cur = null; serialUi();
+  if (s.closing) { setSerial('Disconnected', ''); return; }
+  setSerial(wantSerial ? 'Unplugged. Will reconnect when the Pico is back.' : 'Disconnected (unplugged?)', 'warning');
+  /* the Pico came back while this session was still closing */
+  if (pendingReplug && wantSerial) { pendingReplug = false; openSession(chosen, 'Reconnected', true); }
 }
-function sameDevice(p) {
-  var i = p.getInfo();
-  return !!portInfo && portInfo.usbVendorId !== undefined &&
-    i.usbVendorId === portInfo.usbVendorId && i.usbProductId === portInfo.usbProductId;
+async function endSession(s) {
+  s.closing = true;
+  try { if (s.reader) await s.reader.cancel(); } catch (e) {}
+  for (var i = 0; i < 50 && !s.done; i++) await sleep(20);
 }
-async function tryReconnect(p) {
-  if (!wantSerial || !sameDevice(p)) return; /* some other granted device: leave it alone */
-  if (port || reopening) { pending = p; return; }
-  var matches = (await navigator.serial.getPorts()).filter(sameDevice);
-  if (matches.length > 1) { setSerial('Several matching devices. Click Connect serial and pick the Pico.', 'warning'); return; }
-  reopening = true;
-  for (var i = 0; i < 10 && !port && wantSerial; i++) {
-    try {
-      await p.open({ baudRate: 115200 });
-      port = p; closing = false; partial = ''; serialUi(true); setSerial('Reconnected', 'live');
-      addLog('--- Pico reconnected ' + new Date().toLocaleTimeString() + ' ---');
-      readLoop();
-    } catch (err) { await new Promise(function (r) { setTimeout(r, 300); }); }
+async function openSession(p, label, isReplug) {
+  var my = ++gen;
+  if (cur) { var old = cur; cur = null; await endSession(old); }
+  if (my !== gen) return;
+  for (var i = 0; ; i++) {
+    try { await p.open({ baudRate: 115200 }); break; }
+    catch (err) {
+      if (my !== gen) return;
+      if (i >= 9) { setSerial((isReplug ? 'Pico is back but the log did not reopen. ' : 'Failed: ' + err.message + '. ') + 'Click Connect serial.', 'warning'); serialUi(); return; }
+      await sleep(300);
+      if (my !== gen) return;
+    }
   }
-  reopening = false;
-  var q = pending; pending = null;
-  if (!port && q && q !== p) { tryReconnect(q); return; }
-  if (!port && wantSerial) setSerial('Pico is back but the log did not reopen. Click Connect serial.', 'warning');
+  if (my !== gen) { try { await p.close(); } catch (e) {} return; }
+  var s = { port: p, reader: null, closing: false, done: false };
+  cur = s; partial = ''; serialUi(); setSerial(label, 'live');
+  if (isReplug) marker('reconnected');
+  readLoop(s);
 }
+
 if (!('serial' in navigator)) {
   $('noserial').style.display = 'block'; $('s-conn').disabled = true; $('s-disc').disabled = true;
 } else {
-  serialUi(false);
+  serialUi();
   $('s-conn').addEventListener('click', async function () {
-    try {
-      var p = await navigator.serial.requestPort();
-      await p.open({ baudRate: 115200 });
-      port = p; portInfo = p.getInfo(); closing = false; partial = ''; wantSerial = true; pending = null; serialUi(true); setSerial('Connected', 'live');
-      readLoop();
-    } catch (err) {
-      if (err.name !== 'NotFoundError') { setSerial('Failed: ' + err.message, 'critical'); }
-      else setSerial('No port chosen', '');
-    }
+    var p;
+    try { p = await navigator.serial.requestPort(); }
+    catch (err) { setSerial(err.name === 'NotFoundError' ? 'No port chosen' : 'Failed: ' + err.message, err.name === 'NotFoundError' ? '' : 'critical'); return; }
+    if (cur && cur.port === p) { setSerial('Already connected', 'live'); return; }
+    chosen = p; wantSerial = true; pendingReplug = false;
+    openSession(p, 'Connected', false);
   });
   $('s-disc').addEventListener('click', async function () {
-    closing = true; wantSerial = false; pending = null;
-    try { if (reader) await reader.cancel(); else if (port) { await port.close(); port = null; serialUi(false); setSerial('Disconnected', ''); closing = false; } } catch (e) {}
+    gen++; wantSerial = false; pendingReplug = false;
+    var s = cur; cur = null; serialUi();
+    if (s) await endSession(s);
+    setSerial('Disconnected', '');
   });
   navigator.serial.addEventListener('disconnect', function (e) {
-    if (e.target !== port && !sameDevice(e.target)) return; /* some other device */
-    if (wantSerial) addLog('--- Pico unplugged ' + new Date().toLocaleTimeString() + ' ---');
-    setSerial(wantSerial ? 'Unplugged. Will reconnect when the Pico is back.' : 'Disconnected (unplugged?)', 'warning');
+    if (!wantSerial || e.target !== chosen) return; /* some other device */
+    marker('unplugged');
+    setSerial('Unplugged. Will reconnect when the Pico is back.', 'warning');
   });
-  /* A port granted earlier comes back on replug: reopen it so the boot and reconnect log is kept. */
-  navigator.serial.addEventListener('connect', function (e) { tryReconnect(e.target); });
+  navigator.serial.addEventListener('connect', function (e) {
+    if (!wantSerial) return;
+    if (e.target !== chosen) {
+      if (!cur) setSerial('A serial device was plugged in. If it is the Pico, click Connect serial and pick it.', 'warning');
+      return;
+    }
+    if (cur) { pendingReplug = true; return; }
+    openSession(chosen, 'Reconnected', true);
+  });
 }
 $('s-clear').addEventListener('click', function () { logLines = []; logEl.textContent = ''; });
 $('s-copy').addEventListener('click', function () { copyText(logLines.join('\n'), 'Copied'); });
@@ -641,7 +659,7 @@ function redactLog(lines) {
     /^Saved mouse found, reconnecting$/,
     /^No saved mouse, pairing$/,
     /^Mouse disconnected$/,
-    /^--- Pico (?:unplugged|reconnected) [0-9:.\sAPMapm ]{1,16} ---$/
+    /^--- Pico (?:unplugged|reconnected) \d{2}:\d{2}:\d{2} ---$/
   ];
   var lastScan = -1;
   lines.forEach(function (raw) {
